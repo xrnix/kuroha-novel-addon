@@ -837,18 +837,35 @@ internal class LnJsHost(
                 return __fetchApi(url, init).then(function(r) { return r.ok ? r.text() : ''; }).catch(function() { return ''; });
             }
 
-            function __HtmlParser2(handlers) {
+            var __VOID_ELEMENTS = {
+                area: 1, base: 1, basefont: 1, br: 1, col: 1, command: 1, embed: 1,
+                frame: 1, hr: 1, img: 1, input: 1, isindex: 1, keygen: 1, link: 1,
+                meta: 1, param: 1, source: 1, track: 1, wbr: 1
+            };
+            function __HtmlParser2(handlers, options) {
                 this._handlers = handlers || {};
+                this._options = options || {};
                 this._buf = '';
+                this._paused = false;
+                this._events = null;
+                this._idx = 0;
+                this.startIndex = 0;
+                this.endIndex = 0;
             }
-            __HtmlParser2.prototype.write = function(chunk) { if (chunk != null) this._buf += String(chunk); };
-            __HtmlParser2.prototype.end = function(chunk) {
-                if (chunk != null) this._buf += String(chunk);
-                var events = JSON.parse(__kurohaBridge.domWalkHtml(this._buf));
-                this._buf = '';
+            __HtmlParser2.prototype.isVoidElement = function(name) {
+                return !this._options.xmlMode && !!__VOID_ELEMENTS[String(name || '').toLowerCase()];
+            };
+            __HtmlParser2.prototype.pause = function() { this._paused = true; };
+            __HtmlParser2.prototype.resume = function() {
+                this._paused = false;
+                this._drain();
+            };
+            __HtmlParser2.prototype._drain = function() {
+                var events = this._events;
+                if (!events) return;
                 var h = this._handlers;
-                for (var i = 0; i < events.length; i++) {
-                    var ev = events[i];
+                while (!this._paused && this._idx < events.length) {
+                    var ev = events[this._idx++];
                     var kind = ev[0];
                     if (kind === 'o') {
                         if (h.onopentagname) h.onopentagname(ev[1]);
@@ -856,13 +873,32 @@ internal class LnJsHost(
                     } else if (kind === 't') {
                         if (h.ontext) h.ontext(ev[1]);
                     } else if (kind === 'c') {
-                        if (h.onclosetag) h.onclosetag(ev[1]);
+                        if (h.onclosetag) h.onclosetag(ev[1], false);
                     }
                 }
-                if (h.onend) h.onend();
+                if (!this._paused && this._idx >= events.length) {
+                    this._events = null;
+                    if (h.onend) h.onend();
+                }
             };
-            __HtmlParser2.prototype.parseComplete = function(html) { this._buf = ''; this.end(html); };
-            __HtmlParser2.prototype.reset = function() { this._buf = ''; };
+            __HtmlParser2.prototype.write = function(chunk) { if (chunk != null) this._buf += String(chunk); };
+            __HtmlParser2.prototype.end = function(chunk) {
+                if (chunk != null) this._buf += String(chunk);
+                this._events = JSON.parse(__kurohaBridge.domWalkHtml(this._buf));
+                this._idx = 0;
+                this._buf = '';
+                this._drain();
+            };
+            __HtmlParser2.prototype.parseComplete = function(html) { this.reset(); this.end(html); };
+            __HtmlParser2.prototype.reset = function() {
+                this._buf = '';
+                this._paused = false;
+                this._events = null;
+                this._idx = 0;
+                this.startIndex = 0;
+                this.endIndex = 0;
+                if (this._handlers && this._handlers.onreset) this._handlers.onreset();
+            };
 
             function __makeStorage() {
                 var db = Object.create(null);
