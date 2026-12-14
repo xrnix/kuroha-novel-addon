@@ -41,7 +41,7 @@ internal class LnJsHost(
     suspend fun getPopular(pluginId: String, page: Int): List<NovelItem> {
         val json = invokePlugin(
             pluginId = pluginId,
-            callJs = "plugin.popularNovels($page, { showLatestNovels: false, filters: {} })",
+            callJs = "plugin.popularNovels($page, { showLatestNovels: false, filters: plugin.filters || {} })",
         )
         return parseNovelList(json)
     }
@@ -702,9 +702,27 @@ internal class LnJsHost(
                 sessionStorage: __makeStorage()
             };
 
-            function PluginError(message) {
-                var err = new Error(message || 'Plugin error');
+            var __PluginErrorEnum = {
+                NetworkError: 'NetworkError',
+                TimeoutError: 'TimeoutError',
+                CloudflareError: 'CloudflareError',
+                RateLimitError: 'RateLimitError',
+                ParseError: 'ParseError',
+                NotFoundError: 'NotFoundError',
+                AuthError: 'AuthError',
+                UnknownError: 'UnknownError'
+            };
+            function __createPluginError(type, details) {
+                var detailStr = '';
+                if (typeof details === 'string') detailStr = details;
+                else if (details && typeof details === 'object') {
+                    detailStr = details.message || details.url || JSON.stringify(details);
+                }
+                var msg = detailStr ? (String(type || 'PluginError') + ': ' + detailStr) : String(type || 'PluginError');
+                var err = new Error(msg);
                 err.name = 'PluginError';
+                err.type = type;
+                err.details = details;
                 return err;
             }
 
@@ -821,7 +839,7 @@ internal class LnJsHost(
                 'urlencode': { encode: function(s) { return __kurohaBridge.urlEncode(String(s || '')); } },
                 '@libs/fetch': { fetchApi: __fetchApi, fetchText: __fetchText, fetchFile: __fetchText, fetchProto: __fetchApi },
                 '@libs/storage': __storageLib,
-                '@libs/pluginError': { PluginError: PluginError },
+                '@libs/pluginError': { PluginError: __PluginErrorEnum, createPluginError: __createPluginError },
                 '@libs/novelStatus': {
                     NovelStatus: {
                         Unknown: 'Unknown',
