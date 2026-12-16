@@ -1,0 +1,30 @@
+[package]
+name = "kuroha-novel-addon"
+version = "0.2.0"
+edition = "2021"
+description = "Platform-agnostic Rust + QuickJS LNReader v3 & EPUB engine for Kuroha"
+
+[lib]
+name = "kuroha_novels"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kuroha-novel-addon"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+roxmltree = "0.20"
+rquickjs = { version = "0.14", features = ["macro"] }
+scraper = "0.29.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ureq = "3"
+urlencoding = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

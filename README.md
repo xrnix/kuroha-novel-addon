@@ -1,11 +1,19 @@
 # Kuroha Novel Reader Add-on
 
-Optional downloadable add-on for [Kuroha](https://github.com/xrnix/Kuroha) that adds web novel (LNReader JS plugins) and local EPUB reading without bloating the base manga reader APK.
+Optional downloadable add-on for **Kuroha Android** and **Kuroha Desktop** that adds web novel (LNReader v3 JS plugins) and local EPUB 2 & 3 reading without bloating the base manga reader apps.
 
-## Features
-- **LNReader JS Plugin Runtime**: QuickJS host with `fetchApi`, Jsoup-backed `cheerio` DOM shims, `dayjs`, and `urlencode`, compatible with LNReader v3 plugin repositories.
-- **Local EPUB 2 & EPUB 3 Engine**: Parses `toc.ncx` and `nav.xhtml` (with nested indented ToC), automatic charset detection, lazy chapter loading, cover extraction, and DRM detection.
-- **Native Compose Novel Reader**: Character-offset progress tracking (syncs automatically with Kuroha's Google Drive Sync), pinch-to-zoom, customizable typography (font size, line height, paragraph spacing, margins, Serif/Sans/Mono + custom `.ttf`/`.otf` fonts, justify), reading themes (System, Paper, Sepia, Dark, OLED), Bionic Reading, and live in-chapter search with match jumping.
+## Single-Repo Architecture
+- **`addon-api/` + `addon/` (Android)**: Dynamic APK loaded by Kuroha Android via **Settings → Add-ons**.
+- **`rust-engine/` (Platform-Agnostic Rust + QuickJS + TS/JS)**:
+  - `kuroha_novels` library crate + `kuroha-novel-addon` JSON-RPC stdio sidecar binary (~4.7 MB, zero JVM required).
+  - Runs standard **LNReader v3** JS plugins via embedded QuickJS (`rquickjs`) with TypeScript-defined shims (`fetchApi`, `cheerio` backed by native Rust `scraper`, `dayjs`, `urlencode`, `@libs/*`).
+  - Pure-Rust **EPUB 2 & 3** engine (`toc.ncx`, `nav.xhtml`, nested ToC, cover extraction, DRM detection) and deterministic character-offset HTML block parser.
+  - Zero hardcoded novel sites—users add any LNReader v3 `plugins.min.json` repository URL inside Kuroha.
 
-## Installation
-Install directly inside Kuroha via **Settings → Add-ons → Download & Install Add-on**. Kuroha verifies the release `checksums.sha256` before loading.
+## Release Assets
+Each GitHub Release publishes all platform builds plus a unified `checksums.sha256`:
+- `kuroha-novel-addon.apk` (Android)
+- `kuroha-novel-addon-linux-x86_64` (Linux Desktop)
+- `kuroha-novel-addon-windows-x86_64.exe` (Windows Desktop)
+- `kuroha-novel-addon-macos-arm64` (macOS Apple Silicon Desktop)
+- `checksums.sha256`
